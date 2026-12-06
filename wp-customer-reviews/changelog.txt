@@ -1,3 +1,9 @@
+= 3.8.2 =
+* 11/27/2026
+* [Security] Fixed stored XSS (CVE-2026-132646): review text containing invalid UTF-8 bytes bypassed the XSS check. Invalid UTF-8 and leftover angle brackets are now rejected, and legacy stored reviews are sanitized when opened in the admin editor
+* [Security] Escape business/product schema fields and the "more" link text on output; stop unserializing objects from legacy 2.x data; require manage_options to dismiss admin notices
+* [Update] Tested with WP 7.2
+
 = 3.8.1 =
 * 06/17/2026
 * [Bugfix] Fixed "failed the spambot check. Code 8" when paginating reviews on the front-end

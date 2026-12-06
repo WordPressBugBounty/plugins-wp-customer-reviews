@@ -469,6 +469,9 @@ class WPCustomerReviewsAdmin3 extends WPCustomerReviews3
 	}
 	
 	function notice_ignore() {
+		if (!current_user_can('manage_options')) {
+			return;
+		}
 		/* If user clicks to dismiss the notice, add to plugin settings */
 		foreach($this->p as $key => $val) {
 			if (strpos($key, $this->prefix."_admin_notice_") !== false) {

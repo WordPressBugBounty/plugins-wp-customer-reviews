@@ -3,8 +3,8 @@ Contributors: bompus
 Donate link: https://www.paypal.com/donate/?hosted_button_id=WWRLGGP9CE4LE
 Tags: hcard, schema.org, hreview, reviews, testimonials
 Requires at least: 5.3
-Tested up to: 7.0
-Stable tag: 3.8.1
+Tested up to: 7.2
+Stable tag: 3.8.2
 Requires PHP: 7.4
 License: MIT
 License URI: http://opensource.org/licenses/MIT
@@ -62,6 +62,12 @@ More information at: [**WP Customer Reviews**](https://wordpress.org/plugins/wp-
 * [**Community Support Forum**](https://wordpress.org/support/plugin/wp-customer-reviews/)
 
 == Changelog ==
+
+= 3.8.2 =
+* 11/27/2026
+* [Security] Fixed stored XSS (CVE-2026-132646): review text containing invalid UTF-8 bytes bypassed the XSS check. Invalid UTF-8 and leftover angle brackets are now rejected, and legacy stored reviews are sanitized when opened in the admin editor
+* [Security] Escape business/product schema fields and the "more" link text on output; stop unserializing objects from legacy 2.x data; require manage_options to dismiss admin notices
+* [Update] Tested with WP 7.2
 
 = 3.8.1 =
 * 06/17/2026

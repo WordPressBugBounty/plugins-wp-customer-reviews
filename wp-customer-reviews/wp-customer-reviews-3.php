@@ -3,7 +3,7 @@
  * Plugin Name: WP Customer Reviews
  * Plugin URI: https://wordpress.org/plugins/wp-customer-reviews/
  * Description: Allows your visitors to leave business / product reviews. Testimonials are in Microdata / Microformat and may display star ratings in search results.
- * Version: 3.8.1
+ * Version: 3.8.2
  * Requires PHP: 7.4
  * Author: Aaron Queen
  * Author URI: https://wordpress.org/plugins/wp-customer-reviews/
@@ -694,6 +694,17 @@ class WPCustomerReviews3
     );
     $parentData[$this->prefix . "_business_url"] = esc_url($business_url);
 
+    // These render inside <meta content="..."> attributes in the item template.
+    foreach (
+      ["business_phone", "business_street1", "business_street2", "business_city",
+       "business_state", "business_zip", "product_brand", "product_id"] as $field
+    ) {
+      $key = $this->prefix . "_" . $field;
+      if (isset($parentData[$key]) && is_string($parentData[$key])) {
+        $parentData[$key] = esc_attr($parentData[$key]);
+      }
+    }
+
     // todo: replace with provided image in future
     $parentData[$this->prefix . "_business_image"] =
       $this->getpluginurl_abs() . "css/1x1.png";
@@ -930,7 +941,7 @@ class WPCustomerReviews3
       $text = $matches[0] . "... ";
       if (strlen(trim($opts->morelink)) > 0) {
         $postLink = $review["postLink"] . "#wpcr3_id_" . $review["id"];
-        $text .= "<a href='{$postLink}'>$opts->morelink</a>";
+        $text .= "<a href='{$postLink}'>" . esc_html($opts->morelink) . "</a>";
       }
     }
 
@@ -1094,14 +1105,26 @@ class WPCustomerReviews3
     }
 
     $s = strtolower($s);
-    $normalized = preg_replace('/[\s\x00-\x1F\x7F]/u', '', $s);
 
-    return $normalized ?? '';
+    // urldecode can turn "%ff" into a raw 0xff byte, which makes the /u regex return null.
+    // Never treat that as empty: retry byte-wise so any markup stays visible to the needles.
+    $normalized = preg_replace('/[\s\x00-\x1F\x7F]/u', '', $s);
+    if ($normalized === null) {
+      $normalized = preg_replace('/[\s\x00-\x1F\x7F]/', '', $s);
+    }
+
+    return (string) $normalized;
   }
 
   function isXssAttempt($s, string $field = ''): bool
   {
-    $s = $this->normalize_xss_probe_string((string) $s);
+    $s = (string) $s;
+    // Submitted text is never legitimately invalid UTF-8.
+    if (preg_match('//u', $s) !== 1) {
+      return true;
+    }
+
+    $s = $this->normalize_xss_probe_string($s);
     if ($s === '') {
       return false;
     }
@@ -1222,13 +1245,26 @@ class WPCustomerReviews3
     foreach ($params as $k) {
       $v = $posted->$k;
 
+      if (!is_string($v)) {
+        $rtn->err[] = "You have failed the spambot check. Code 0";
+        die(json_encode($rtn));
+      }
+
       if ($k !== "pageOpts" && $this->isXssAttempt($v, $k) === true) {
         $rtn->err[] = "You have failed the spambot check. Code 0";
         die(json_encode($rtn));
       }
 
       if ($k !== "pageOpts") {
-        $posted->$k = trim(wp_strip_all_tags($v));
+        $v = trim(wp_strip_all_tags($v));
+
+        // Defense in depth: stored review fields are plain text, so no angle brackets may survive.
+        if (strpbrk($v, "<>") !== false) {
+          $rtn->err[] = "You have failed the spambot check. Code 0";
+          die(json_encode($rtn));
+        }
+
+        $posted->$k = $v;
       }
     }
 
@@ -1402,12 +1438,23 @@ class WPCustomerReviews3
     $this->p = $parentClass->p; // object is already by &reference
   }
 
+  // Reviews stored by earlier versions may carry attributes (data-wp-preserve) that TinyMCE re-parses as HTML.
+  function sanitize_review_editor_content($content, $post_id)
+  {
+    if (empty($post_id) || get_post_type($post_id) !== $this->prefix . "_review") {
+      return $content;
+    }
+
+    return wp_kses((string) $content, $this->allowedContentTags);
+  }
+
   function init()
   {
     $this->include_pro();
 
     add_action("admin_menu", [&$this, "admin_menu"]); // adding menu items to admin must be done in admin_menu which gets executed BEFORE admin_init
     add_action("admin_init", [&$this, "admin_init"]);
+    add_filter("content_edit_pre", [&$this, "sanitize_review_editor_content"], 10, 2);
     add_filter("the_content", [&$this, "do_the_content"], 15); // prio 15 makes sure this hits after wptexturize and other garbage that likes to destroy our output
 
     // "Wordpress SEO - Yoast" hijacks the_content and breaks all kinds of plugins

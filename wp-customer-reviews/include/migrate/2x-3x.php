@@ -222,7 +222,7 @@ function wpcr3_migrate_2x_3x(&$this2, $current_dbversion) {
 		update_post_meta($newpostid, 'wpcr3_review_admin_response', $review->review_response);
 		
 		if (isset($review->custom_fields) && substr($review->custom_fields, 0, 2) === "a:") {
-			$custom_fields = unserialize($review->custom_fields);
+			$custom_fields = unserialize($review->custom_fields, ['allowed_classes' => false]);
 			$field_num = 0;
 			foreach ($custom_fields as $value) {
 				$field_num++;
